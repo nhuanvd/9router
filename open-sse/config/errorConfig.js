@@ -71,6 +71,10 @@ export const ERROR_RULES = [
   { text: "rate limit",               backoff: true },
   { text: "too many requests",        backoff: true },
   { text: "quota exceeded",           backoff: true },
+  // OpenAI credit_balance_exhausted: the balance does not refill on its own, so a
+  // short backoff only re-sends doomed requests (each costs seconds before failing).
+  // Hold the key out for a fixed long window; a success after a top-up clears it.
+  { text: "no credits remaining",     cooldownMs: COOLDOWN.long },
   { text: "insufficient credit",      backoff: true },
   { text: "credit balance is too low", backoff: true },
   { text: "capacity",                 backoff: true },

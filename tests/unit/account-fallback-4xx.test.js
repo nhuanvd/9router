@@ -5,6 +5,7 @@
 // looked like the same failure in unrelated sessions.
 import { describe, expect, it } from "vitest";
 import { checkFallbackError } from "../../open-sse/services/accountFallback.js";
+import { MAX_RATE_LIMIT_COOLDOWN_MS } from "../../open-sse/config/errorConfig.js";
 
 describe("checkFallbackError — request-scoped vs account-scoped failures", () => {
   it("does not cool the account down for a 400 caused by the request", () => {
@@ -42,6 +43,19 @@ describe("checkFallbackError — request-scoped vs account-scoped failures", () 
     expect(checkFallbackError(400, message, 1)).toEqual({
       shouldFallback: true, cooldownMs: 4000, newBackoffLevel: 2,
     });
+  });
+
+  it("holds a key with no credits out for a fixed long window instead of a short backoff", () => {
+    const body = JSON.stringify({ error: {
+      message: "You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.",
+      type: "insufficient_quota", code: "credit_balance_exhausted",
+    } });
+    for (const backoffLevel of [0, 5]) {
+      const result = checkFallbackError(429, body, backoffLevel);
+      expect(result.shouldFallback).toBe(true);
+      expect(result.cooldownMs).toBe(MAX_RATE_LIMIT_COOLDOWN_MS);
+      expect(result.newBackoffLevel).toBeUndefined();
+    }
   });
 
   it("does not fall back for an ordinary bad request", () => {
